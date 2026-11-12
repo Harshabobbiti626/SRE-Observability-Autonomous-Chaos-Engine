@@ -1,14 +1,18 @@
-FROM node:22-alpine AS builder
+FROM node:24-alpine AS builder
 WORKDIR /app
-COPY package.json tsconfig.base.json ./
+COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/sre-core/package.json packages/sre-core/
+COPY services/api-gateway/package.json services/api-gateway/
+COPY services/order-service/package.json services/order-service/
+COPY services/payment-service/package.json services/payment-service/
 COPY chaos/verifier/package.json chaos/verifier/
-RUN npm install --workspace=@sre/core --workspace=@sre/chaos-verifier
+RUN npm ci
 COPY packages/sre-core/ packages/sre-core/
 COPY chaos/verifier/ chaos/verifier/
-RUN npm run build --workspace=@sre/core --workspace=@sre/chaos-verifier
+RUN node ./node_modules/typescript/bin/tsc -b packages/sre-core chaos/verifier \
+    && npm prune --omit=dev
 
-FROM node:22-alpine AS runtime
+FROM node:24-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 USER 10001
@@ -18,4 +22,3 @@ COPY --from=builder /app/packages/sre-core/package.json ./packages/sre-core/pack
 COPY --from=builder /app/chaos/verifier/dist ./chaos/verifier/dist
 COPY --from=builder /app/chaos/verifier/package.json ./chaos/verifier/package.json
 CMD ["node", "chaos/verifier/dist/index.js"]
-

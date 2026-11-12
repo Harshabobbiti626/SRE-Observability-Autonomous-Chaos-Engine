@@ -26,10 +26,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Build TypeScript workspaces
+        run: npm run build
+
       - name: Typecheck TypeScript workspaces & tests
         run: npm run typecheck
 
-      - name: Build, unit tests & live HTTP circuit-breaker integration tests
+      - name: Unit tests & live HTTP circuit-breaker integration tests
         run: npm test
 
       - name: Validate Kubernetes, Cilium, OTel, Tempo, Loki, Sloth & Chaos Mesh manifests
@@ -42,6 +45,7 @@ jobs:
     name: Validate Multi-Stage Docker Builds
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         include:
           - name: api-gateway
@@ -66,6 +70,5 @@ jobs:
           file: ${{ matrix.dockerfile }}
           push: false
           tags: ghcr.io/sre-chaos-engine/${{ matrix.name }}:ci
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
