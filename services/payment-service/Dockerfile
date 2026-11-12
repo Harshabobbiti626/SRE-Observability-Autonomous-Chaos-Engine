@@ -1,14 +1,18 @@
-FROM node:22-alpine AS builder
+FROM node:24-alpine AS builder
 WORKDIR /app
-COPY package.json tsconfig.base.json ./
+COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/sre-core/package.json packages/sre-core/
+COPY services/api-gateway/package.json services/api-gateway/
+COPY services/order-service/package.json services/order-service/
 COPY services/payment-service/package.json services/payment-service/
-RUN npm install --workspace=@sre/core --workspace=@sre/payment-service
+COPY chaos/verifier/package.json chaos/verifier/
+RUN npm ci
 COPY packages/sre-core/ packages/sre-core/
 COPY services/payment-service/ services/payment-service/
-RUN npm run build --workspace=@sre/core --workspace=@sre/payment-service
+RUN node ./node_modules/typescript/bin/tsc -b packages/sre-core services/payment-service \
+    && npm prune --omit=dev
 
-FROM node:22-alpine AS runtime
+FROM node:24-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 USER 10001
@@ -19,4 +23,3 @@ COPY --from=builder /app/services/payment-service/dist ./services/payment-servic
 COPY --from=builder /app/services/payment-service/package.json ./services/payment-service/package.json
 EXPOSE 8080
 CMD ["node", "services/payment-service/dist/server.js"]
-

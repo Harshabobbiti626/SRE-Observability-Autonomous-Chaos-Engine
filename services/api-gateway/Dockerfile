@@ -1,14 +1,18 @@
-FROM node:22-alpine AS builder
+FROM node:24-alpine AS builder
 WORKDIR /app
-COPY package.json tsconfig.base.json ./
+COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/sre-core/package.json packages/sre-core/
 COPY services/api-gateway/package.json services/api-gateway/
-RUN npm install --workspace=@sre/core --workspace=@sre/api-gateway
+COPY services/order-service/package.json services/order-service/
+COPY services/payment-service/package.json services/payment-service/
+COPY chaos/verifier/package.json chaos/verifier/
+RUN npm ci
 COPY packages/sre-core/ packages/sre-core/
 COPY services/api-gateway/ services/api-gateway/
-RUN npm run build --workspace=@sre/core --workspace=@sre/api-gateway
+RUN node ./node_modules/typescript/bin/tsc -b packages/sre-core services/api-gateway \
+    && npm prune --omit=dev
 
-FROM node:22-alpine AS runtime
+FROM node:24-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 USER 10001
@@ -19,4 +23,3 @@ COPY --from=builder /app/services/api-gateway/dist ./services/api-gateway/dist
 COPY --from=builder /app/services/api-gateway/package.json ./services/api-gateway/package.json
 EXPOSE 8080
 CMD ["node", "services/api-gateway/dist/server.js"]
-
