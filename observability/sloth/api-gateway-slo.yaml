@@ -1,0 +1,94 @@
+# Sloth Declarative SLOs for api-gateway (Google SRE Golden Signals)
+# Generates PrometheusRule with SLI recording rules, error budget metadata,
+# and multi-window, multi-burn-rate alerts (5m/1h critical page, 30m/6h page, 2h/24h ticket).
+apiVersion: sloth.slok.dev/v1
+kind: PrometheusServiceLevel
+metadata:
+  name: api-gateway-slo
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: api-gateway
+    team: platform-sre
+spec:
+  service: "api-gateway"
+  labels:
+    tier: "critical"
+    owner: "platform-sre"
+  slos:
+    # Golden Signal 1 & 2: Errors & Traffic -> Availability SLO (99.9% over 30d)
+    - name: "requests-availability"
+      objective: 99.9
+      description: "99.9% of api-gateway requests must succeed without HTTP 5xx errors."
+      sli:
+        events:
+          error_query: |
+            sum(rate(http_requests_total{service="api-gateway",status_code=~"5.."}[{{.window}}]))
+          total_query: |
+            sum(rate(http_requests_total{service="api-gateway"}[{{.window}}]))
+      alerting:
+        name: ApiGatewayAvailabilityBurn
+        labels:
+          category: availability
+          golden_signal: errors
+        annotations:
+          summary: "api-gateway is burning availability error budget rapidly"
+          runbook_url: "https://github.com/org/sre-chaos-engine/blob/main/docs/runbooks/troubleshooting-playbook.md"
+        page_alert:
+          labels:
+            severity: critical
+        ticket_alert:
+          labels:
+            severity: warning
+
+    # Golden Signal 3: Latency SLO (99.0% of requests < 300ms over 30d)
+    - name: "requests-latency"
+      objective: 99.0
+      description: "99.0% of api-gateway requests must complete within 300ms (even under downstream chaos via circuit breaker fallback)."
+      sli:
+        events:
+          error_query: |
+            (
+              sum(rate(http_request_duration_seconds_count{service="api-gateway"}[{{.window}}]))
+              -
+              sum(rate(http_request_duration_seconds_bucket{service="api-gateway",le="0.3"}[{{.window}}]))
+            )
+          total_query: |
+            sum(rate(http_request_duration_seconds_count{service="api-gateway"}[{{.window}}]))
+      alerting:
+        name: ApiGatewayLatencyBurn
+        labels:
+          category: latency
+          golden_signal: latency
+        annotations:
+          summary: "api-gateway p99 latency SLO (>300ms) is burning error budget"
+        page_alert:
+          labels:
+            severity: critical
+        ticket_alert:
+          labels:
+            severity: warning
+
+    # Golden Signal 4: Saturation SLO (99.5% of requests processed below queue saturation threshold)
+    - name: "worker-saturation"
+      objective: 99.5
+      description: "99.5% of saturation checks must stay below 80% active concurrency capacity."
+      sli:
+        events:
+          error_query: |
+            sum(rate(sre_saturation_breaches_total{service="api-gateway"}[{{.window}}]))
+          total_query: |
+            sum(rate(http_requests_total{service="api-gateway"}[{{.window}}]))
+      alerting:
+        name: ApiGatewaySaturationBurn
+        labels:
+          category: saturation
+          golden_signal: saturation
+        annotations:
+          summary: "api-gateway concurrency saturation approaching limit"
+        page_alert:
+          labels:
+            severity: critical
+        ticket_alert:
+          labels:
+            severity: warning
+

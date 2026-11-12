@@ -1,0 +1,61 @@
+# Grafana Tempo Helm Values — Production Cloud Cluster (Distributed + S3)
+# Chart: grafana/tempo-distributed
+# Namespace: observability
+
+tempo:
+  reportingEnabled: false
+  structuredConfig:
+    distributor:
+      receivers:
+        otlp:
+          protocols:
+            grpc:
+              endpoint: 0.0.0.0:4317
+            http:
+              endpoint: 0.0.0.0:4318
+    metrics_generator:
+      storage:
+        path: /var/tempo/wal
+        remote_write:
+          - url: "http://prometheus-kube-prometheus-prometheus.observability.svc.cluster.local:9090/api/v1/write"
+            send_exemplars: true
+    overrides:
+      defaults:
+        metrics_generator:
+          processors:
+            - service-graphs
+            - span-metrics
+    storage:
+      trace:
+        backend: s3
+        s3:
+          bucket: "${TEMPO_S3_BUCKET}"
+          endpoint: "${TEMPO_S3_ENDPOINT}"
+          region: "${AWS_REGION}"
+
+ingester:
+  replicas: 3
+  persistence:
+    enabled: true
+    size: 20Gi
+
+distributor:
+  replicas: 2
+
+querier:
+  replicas: 2
+
+queryFrontend:
+  replicas: 2
+
+compactor:
+  replicas: 1
+
+metricsGenerator:
+  enabled: true
+  replicas: 2
+
+metaMonitoring:
+  serviceMonitor:
+    enabled: true
+

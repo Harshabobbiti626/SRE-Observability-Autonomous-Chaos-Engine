@@ -1,0 +1,27 @@
+# Automated Recurring Chaos Schedule: Runs every 6 hours with ConcurrencyPolicy=Forbid
+# Blast radius strictly scoped to payment-service in chaos-demo.
+apiVersion: chaos-mesh.org/v1alpha1
+kind: Schedule
+metadata:
+  name: scheduled-payment-latency-drill
+  namespace: chaos-testing
+spec:
+  schedule: "0 */6 * * *"
+  historyLimit: 5
+  concurrencyPolicy: "Forbid"
+  type: "NetworkChaos"
+  networkChaos:
+    action: delay
+    mode: one
+    selector:
+      namespaces:
+        - chaos-demo
+      labelSelectors:
+        app.kubernetes.io/name: payment-service
+    delay:
+      latency: "800ms"
+      jitter: "100ms"
+      correlation: "50"
+    direction: to
+    duration: "3m"
+

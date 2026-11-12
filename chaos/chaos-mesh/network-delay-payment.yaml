@@ -1,0 +1,25 @@
+# Ad-hoc NetworkChaos Experiment: Inject 800ms (+/-100ms) latency into traffic destined for payment-service.
+# Used by the Autonomous Chaos Guardrail & Verifier to prove order-service's circuit breaker trips cleanly.
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: payment-service-latency-spike
+  namespace: chaos-testing
+  labels:
+    sre.chaos/target: payment-service
+    sre.chaos/experiment: circuit-breaker-verification
+spec:
+  action: delay
+  mode: all
+  selector:
+    namespaces:
+      - chaos-demo
+    labelSelectors:
+      app.kubernetes.io/name: payment-service
+  delay:
+    latency: "800ms"
+    jitter: "100ms"
+    correlation: "50"
+  direction: to
+  duration: "3m"
+

@@ -1,0 +1,15 @@
+# Baseline Zero-Trust Policy: Default-Deny all Ingress and Egress in chaos-demo
+# Only explicitly authorized service identities (see allow-demo-mesh.yaml) may communicate.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: chaos-demo
+spec:
+  description: "Zero-trust baseline: deny all ingress and egress by default inside chaos-demo"
+  endpointSelector: {}
+  ingress:
+    - {}
+  egress:
+    - {}
+

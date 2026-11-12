@@ -1,0 +1,161 @@
+# Identity-Aware Zero-Trust CiliumNetworkPolicies for the 3-tier Demo Mesh
+# Enforces strict L3/L4/L7 topology:
+#   Ingress/Prometheus -> api-gateway -> order-service -> payment-service
+#   All pods -> kube-dns (UDP/TCP 53) + OTel Collector Gateway (gRPC 4317)
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-dns-and-otel-egress
+  namespace: chaos-demo
+spec:
+  description: "Allow all chaos-demo workloads to resolve DNS and emit OTLP telemetry to observability"
+  endpointSelector: {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: observability
+            app.kubernetes.io/name: opentelemetry-collector
+            app.kubernetes.io/component: gateway
+      toPorts:
+        - ports:
+            - port: "4317"
+              protocol: TCP
+            - port: "4318"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-prometheus-scrape
+  namespace: chaos-demo
+spec:
+  description: "Allow Prometheus in monitoring/observability to scrape /metrics on port 8080"
+  endpointSelector: {}
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: observability
+            app.kubernetes.io/name: prometheus
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: api-gateway-zero-trust
+  namespace: chaos-demo
+spec:
+  description: "api-gateway accepts external/load-gen HTTP and talks strictly to order-service"
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: api-gateway
+  ingress:
+    - fromEntities:
+        - cluster
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+          rules:
+            http:
+              - method: "GET"
+                path: "/healthz|/readyz|/metrics|/api/v1/orders.*"
+              - method: "POST"
+                path: "/api/v1/orders"
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: order-service
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+          rules:
+            http:
+              - method: "POST"
+                path: "/orders"
+              - method: "GET"
+                path: "/healthz|/orders.*"
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: order-service-zero-trust
+  namespace: chaos-demo
+spec:
+  description: "order-service accepts traffic only from api-gateway and talks strictly to payment-service"
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: order-service
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: api-gateway
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+          rules:
+            http:
+              - method: "POST"
+                path: "/orders"
+              - method: "GET"
+                path: "/healthz|/readyz|/orders.*"
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: payment-service
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+          rules:
+            http:
+              - method: "POST"
+                path: "/payments/authorize"
+              - method: "GET"
+                path: "/healthz"
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: payment-service-zero-trust
+  namespace: chaos-demo
+spec:
+  description: "payment-service accepts traffic only from order-service (L7-enforced)"
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: payment-service
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: order-service
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+          rules:
+            http:
+              - method: "POST"
+                path: "/payments/authorize"
+              - method: "GET"
+                path: "/healthz|/readyz"
+

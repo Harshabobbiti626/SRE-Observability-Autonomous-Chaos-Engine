@@ -1,0 +1,73 @@
+# RBAC & Scheduled CronJob for the Autonomous Chaos Guardrail & Verifier
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: chaos-verifier
+  namespace: chaos-testing
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: chaos-verifier-role
+  namespace: chaos-testing
+rules:
+  - apiGroups: ["chaos-mesh.org"]
+    resources: ["networkchaos", "schedules", "workflows"]
+    verbs: ["get", "list", "watch", "create", "delete", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: chaos-verifier-binding
+  namespace: chaos-testing
+subjects:
+  - kind: ServiceAccount
+    name: chaos-verifier
+    namespace: chaos-testing
+roleRef:
+  kind: Role
+  name: chaos-verifier-role
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: autonomous-chaos-verifier
+  namespace: chaos-testing
+spec:
+  schedule: "0 */6 * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        spec:
+          serviceAccountName: chaos-verifier
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: verifier
+              image: ghcr.io/sre-chaos-engine/chaos-verifier:latest
+              imagePullPolicy: IfNotPresent
+              env:
+                - name: PROMETHEUS_URL
+                  value: "http://prometheus-kube-prometheus-prometheus.observability.svc.cluster.local:9090"
+                - name: TARGET_NAMESPACE
+                  value: "chaos-testing"
+                - name: MIN_ERROR_BUDGET_RATIO
+                  value: "0.20"
+                - name: MAX_GATEWAY_5XX_RATIO
+                  value: "0.02"
+                - name: EXPERIMENT_DURATION_SEC
+                  value: "120"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+

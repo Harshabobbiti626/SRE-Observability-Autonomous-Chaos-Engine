@@ -1,0 +1,125 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "enable": true,
+        "hide": false,
+        "iconColor": "#F2495C",
+        "name": "Chaos Mesh Events",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "id": 1,
+      "title": "1. Traffic (RPS by Service)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum by (service) (rate(http_requests_total[1m]))",
+          "legendFormat": "{{service}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "2. Errors (5xx Error Rate %)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "100 * sum by (service) (rate(http_requests_total{status_code=~\"5..\"}[1m])) / clamp_min(sum by (service) (rate(http_requests_total[1m])), 1e-6)",
+          "legendFormat": "{{service}} 5xx %"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "3. Latency (p99 ms + Exemplars)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "exemplar": true,
+          "expr": "1000 * histogram_quantile(0.99, sum by (service, le) (rate(http_request_duration_seconds_bucket[1m])))",
+          "legendFormat": "{{service}} p99"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "4. Saturation (Active In-Flight Concurrency Ratio)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sre_in_flight_requests / clamp_min(sre_max_concurrency, 1)",
+          "legendFormat": "{{service}} saturation"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Circuit Breaker State (0=CLOSED, 1=OPEN, 2=HALF_OPEN)",
+      "type": "state-timeline",
+      "gridPos": { "h": 6, "w": 12, "x": 0, "y": 16 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "circuit_breaker_state",
+          "legendFormat": "{{service}} -> {{breaker}}"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Sloth Error Budget Remaining (%) & Burn Rate",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 12, "x": 12, "y": 16 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "100 * (1 - slo:period_error_budget_remaining:ratio{sloth_service=\"api-gateway\"})",
+          "legendFormat": "{{sloth_slo}} consumed %"
+        },
+        {
+          "expr": "slo:current_burn_rate:ratio{sloth_service=\"api-gateway\"}",
+          "legendFormat": "{{sloth_slo}} burn rate"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Cilium Hubble Zero-Trust Packet Drops",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 24, "x": 0, "y": 22 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum by (reason, protocol) (rate(hubble_drop_total[1m]))",
+          "legendFormat": "{{reason}} ({{protocol}})"
+        }
+      ]
+    }
+  ],
+  "refresh": "10s",
+  "schemaVersion": 39,
+  "tags": ["sre", "slo", "sloth", "chaos-mesh", "cilium"],
+  "time": { "from": "now-30m", "to": "now" },
+  "title": "SRE Golden Signals, Sloth SLOs & Autonomous Chaos",
+  "uid": "sre-golden-signals-chaos"
+}
+

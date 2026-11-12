@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+  - ../../cilium/network-policies/default-deny.yaml
+  - ../../cilium/network-policies/allow-demo-mesh.yaml
+  - ../../../observability/sloth/api-gateway-slo.yaml
+  - ../../../observability/sloth/order-service-slo.yaml
+  - ../../../observability/grafana/dashboards/dashboard-configmap.yaml
+  - ../../../chaos/chaos-mesh/schedule-resilience-drill.yaml
+

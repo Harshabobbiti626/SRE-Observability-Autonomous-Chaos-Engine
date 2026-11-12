@@ -1,0 +1,36 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+  - ../../cilium/network-policies/default-deny.yaml
+  - ../../cilium/network-policies/allow-demo-mesh.yaml
+  - ../../../observability/sloth/api-gateway-slo.yaml
+  - ../../../observability/sloth/order-service-slo.yaml
+  - ../../../observability/grafana/dashboards/dashboard-configmap.yaml
+  - ../../../chaos/chaos-mesh/schedule-resilience-drill.yaml
+patches:
+  - target:
+      kind: Deployment
+      name: api-gateway
+      namespace: chaos-demo
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 3
+  - target:
+      kind: Deployment
+      name: order-service
+      namespace: chaos-demo
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 3
+  - target:
+      kind: Service
+      name: api-gateway
+      namespace: chaos-demo
+    patch: |-
+      - op: replace
+        path: /spec/type
+        value: ClusterIP
+

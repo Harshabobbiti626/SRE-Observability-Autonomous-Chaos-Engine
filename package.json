@@ -1,0 +1,28 @@
+{
+  "name": "sre-observability-autonomous-chaos-engine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Production SRE Observability & Autonomous Chaos Engine (Cilium eBPF, OpenTelemetry, Tempo/Prometheus/Loki, Sloth, Chaos Mesh)",
+  "workspaces": [
+    "packages/*",
+    "services/*",
+    "chaos/verifier"
+  ],
+  "scripts": {
+    "build": "node ./node_modules/typescript/bin/tsc -b packages/sre-core services/api-gateway services/order-service services/payment-service chaos/verifier",
+    "typecheck": "node ./node_modules/typescript/bin/tsc --noEmit -p tsconfig.test.json",
+    "test:unit": "node --experimental-strip-types --test tests/unit/*.test.ts",
+    "test:integration": "node --experimental-strip-types --test tests/integration/*.test.ts",
+    "test": "npm run build && npm run test:unit && npm run test:integration",
+    "validate:manifests": "node scripts/validate-manifests.mjs",
+    "sim:chaos": "node scripts/run-local-chaos-sim.mjs"
+  },
+  "devDependencies": {
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^22.10.0",
+    "js-yaml": "^4.1.0",
+    "typescript": "^5.7.2"
+  }
+}
+

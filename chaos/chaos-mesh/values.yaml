@@ -1,0 +1,26 @@
+# Chaos Mesh Helm Values
+# Chart: chaos-mesh/chaos-mesh
+# Namespace: chaos-testing
+
+chaosDaemon:
+  runtime: containerd
+  socketPath: /run/containerd/containerd.sock
+  privileged: true
+
+controllerManager:
+  replicaCount: 1
+  leaderElection:
+    enabled: true
+  metrics:
+    enabled: true
+
+dashboard:
+  create: true
+  service:
+    type: NodePort
+    nodePort: 30233
+  securityMode: false # Enable RBAC token login (true) in shared production clusters
+
+dnsServer:
+  create: false
+

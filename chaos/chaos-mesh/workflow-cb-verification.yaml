@@ -1,0 +1,36 @@
+# Chaos Mesh Workflow: Multi-Phase Circuit Breaker & Recovery Verification
+apiVersion: chaos-mesh.org/v1alpha1
+kind: Workflow
+metadata:
+  name: circuit-breaker-resilience-workflow
+  namespace: chaos-testing
+spec:
+  entry: "resilience-pipeline"
+  templates:
+    - name: "resilience-pipeline"
+      templateType: Serial
+      deadline: "8m"
+      children:
+        - "phase-1-inject-network-delay"
+        - "phase-2-recovery-soak"
+    - name: "phase-1-inject-network-delay"
+      templateType: NetworkChaos
+      deadline: "3m"
+      networkChaos:
+        action: delay
+        mode: all
+        selector:
+          namespaces:
+            - chaos-demo
+          labelSelectors:
+            app.kubernetes.io/name: payment-service
+        delay:
+          latency: "850ms"
+          jitter: "100ms"
+          correlation: "50"
+        direction: to
+        duration: "2m30s"
+    - name: "phase-2-recovery-soak"
+      templateType: Suspend
+      deadline: "2m"
+

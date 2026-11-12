@@ -1,0 +1,24 @@
+# Dependencies & Build Artifacts
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Logs & Local State
+*.log
+npm-debug.log*
+.env
+.env.local
+coverage/
+chaos-report-*.json
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local Kubeconfig / Helm caches
+*.kubeconfig
+.helm/
+charts/
+

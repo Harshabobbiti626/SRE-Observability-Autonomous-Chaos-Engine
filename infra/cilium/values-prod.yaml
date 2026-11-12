@@ -1,0 +1,88 @@
+# Cilium eBPF CNI Helm Values — Production Cloud Cluster (EKS / GKE / Bare-Metal)
+# Chart: oci://quay.io/cilium/charts/cilium (v1.17 / v1.18+)
+# Prerequisites: Kernel >= 5.10 (Bottlerocket / AL2023 / Ubuntu 22.04+) for WireGuard & eBPF L7.
+
+cluster:
+  name: "prod-sre-chaos-cluster"
+  id: 10
+
+# Replace <KUBERNETES_API_SERVER_HOST> during deployment (required when kube-proxy is replaced)
+kubeProxyReplacement: true
+k8sServiceHost: "${KUBERNETES_API_SERVER_HOST}"
+k8sServicePort: 6443
+
+ipam:
+  mode: "kubernetes"
+
+# Hardened eBPF map sizing for high-throughput production nodes
+bpf:
+  preallocateMaps: true
+  masquerade: true
+  policyMapMax: 65536
+  natMax: 524288
+  neighMax: 524288
+
+# Transparent kernel-level WireGuard encryption across nodes
+encryption:
+  enabled: true
+  type: "wireguard"
+  nodeEncryption: true
+
+# Zero-Trust cryptographic workload identity & mTLS via SPIFFE/SPIRE
+authentication:
+  enabled: true
+  mutual:
+    spire:
+      enabled: true
+      install:
+        enabled: true
+        namespace: "cilium-spire"
+        server:
+          ca:
+            keyType: "rsa-4096"
+
+operator:
+  replicas: 2
+  rollOutPods: true
+  prometheus:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+
+prometheus:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+
+hubble:
+  enabled: true
+  listenAddress: ":4244"
+  metrics:
+    enabled:
+      - dns:query;ignoreAAAA
+      - drop
+      - tcp
+      - flow
+      - port-distribution
+      - icmp
+      - httpV2:exemplars=true;labelsContext=source_namespace,source_workload,destination_namespace,destination_workload,traffic_direction
+    serviceMonitor:
+      enabled: true
+  relay:
+    enabled: true
+    replicas: 2
+    prometheus:
+      enabled: true
+      serviceMonitor:
+        enabled: true
+  ui:
+    enabled: false # Disabled in production; query telemetry via Grafana & Hubble CLI
+
+resources:
+  requests:
+    cpu: 500m
+    memory: 512Mi
+  limits:
+    cpu: 2000m
+    memory: 4Gi
+

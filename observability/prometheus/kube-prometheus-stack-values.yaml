@@ -1,0 +1,137 @@
+# kube-prometheus-stack Helm Values (Prometheus, Alertmanager, Grafana)
+# Chart: prometheus-community/kube-prometheus-stack
+# Namespace: observability
+
+defaultRules:
+  create: true
+  rules:
+    alertmanager: true
+    etcd: false # Managed control planes / Kind often restrict etcd metrics scraping
+    kubeProxy: false # Replaced by Cilium eBPF kubeProxyReplacement=true
+    kubeScheduler: false
+
+prometheus:
+  prometheusSpec:
+    # Required for Tempo span-metrics Exemplars & remote write from Tempo metrics-generator
+    enableFeatures:
+      - exemplar-storage
+    enableRemoteWriteReceiver: true
+    retention: 15d
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+    # Discover ServiceMonitors, PodMonitors, and Sloth PrometheusRules across all namespaces
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+      limits:
+        cpu: 1000m
+        memory: 2Gi
+
+alertmanager:
+  alertmanagerSpec:
+    replicas: 1
+  config:
+    global:
+      resolve_timeout: 5m
+    route:
+      group_by: ["alertname", "service", "severity"]
+      group_wait: 15s
+      group_interval: 2m
+      repeat_interval: 1h
+      receiver: "sre-triage-webhook"
+      routes:
+        - matchers:
+            - severity="critical"
+          receiver: "sre-page-critical"
+          continue: true
+        - matchers:
+            - severity="warning"
+          receiver: "sre-ticket-warning"
+    inhibit_rules:
+      - source_matchers:
+          - severity="critical"
+        target_matchers:
+          - severity="warning"
+        equal: ["service", "slo"]
+    receivers:
+      - name: "sre-triage-webhook"
+        webhook_configs:
+          - url: "http://chaos-verifier.chaos-testing.svc.cluster.local:8090/webhooks/alertmanager"
+            send_resolved: true
+      - name: "sre-page-critical"
+        webhook_configs:
+          - url: "http://chaos-verifier.chaos-testing.svc.cluster.local:8090/webhooks/page"
+            send_resolved: true
+      - name: "sre-ticket-warning"
+        webhook_configs:
+          - url: "http://chaos-verifier.chaos-testing.svc.cluster.local:8090/webhooks/ticket"
+            send_resolved: true
+
+grafana:
+  enabled: true
+  adminPassword: "sre-admin-change-me" # Override via --set or Secret in production
+  service:
+    type: NodePort
+    nodePort: 30300
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      labelValue: "1"
+      searchNamespace: ALL
+  additionalDataSources:
+    - name: Tempo
+      type: tempo
+      uid: tempo
+      access: proxy
+      url: http://tempo.observability.svc.cluster.local:3200
+      jsonData:
+        httpMethod: GET
+        tracesToLogsV2:
+          datasourceUid: loki
+          spanStartTimeShift: "-1m"
+          spanEndTimeShift: "1m"
+          filterByTraceID: true
+          filterBySpanID: true
+        tracesToMetrics:
+          datasourceUid: prometheus
+          spanStartTimeShift: "-2m"
+          spanEndTimeShift: "2m"
+        serviceMap:
+          datasourceUid: prometheus
+        nodeGraph:
+          enabled: true
+        lokiSearch:
+          datasourceUid: loki
+    - name: Loki
+      type: loki
+      uid: loki
+      access: proxy
+      url: http://loki.observability.svc.cluster.local:3100
+      jsonData:
+        maxLines: 1000
+        derivedFields:
+          - datasourceUid: tempo
+            matcherRegex: '"trace_id":"([0-9a-f]+)"'
+            name: TraceID
+            url: "$${__value.raw}"
+  datasources:
+    datasources.yaml:
+      apiVersion: 1
+      datasources:
+        - name: Prometheus
+          type: prometheus
+          uid: prometheus
+          access: proxy
+          url: http://prometheus-kube-prometheus-prometheus.observability.svc.cluster.local:9090
+          isDefault: true
+          jsonData:
+            httpMethod: POST
+            exemplarTraceIdDestinations:
+              - name: trace_id
+                datasourceUid: tempo
+

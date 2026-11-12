@@ -1,0 +1,42 @@
+# 3-Node Kind Cluster configured for Cilium eBPF (kubeProxyReplacement=true)
+# Disables default kindnet CNI and kube-proxy so Cilium owns the eBPF datapath.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: sre-chaos-engine
+networking:
+  disableDefaultCNI: true
+  kubeProxyMode: "none"
+  podSubnet: "10.244.0.0/16"
+  serviceSubnet: "10.96.0.0/12"
+nodes:
+  - role: control-plane
+    kubeadmConfigPatches:
+      - |
+        kind: InitConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            node-labels: "ingress-ready=true"
+    extraPortMappings:
+      # api-gateway NodePort -> localhost:8080
+      - containerPort: 30080
+        hostPort: 8080
+        protocol: TCP
+      # Grafana NodePort -> localhost:3000
+      - containerPort: 30300
+        hostPort: 3000
+        protocol: TCP
+      # Prometheus NodePort -> localhost:9090
+      - containerPort: 30090
+        hostPort: 9090
+        protocol: TCP
+      # Chaos Mesh Dashboard NodePort -> localhost:2333
+      - containerPort: 30233
+        hostPort: 2333
+        protocol: TCP
+  - role: worker
+    labels:
+      workload-tier: application
+  - role: worker
+    labels:
+      workload-tier: observability
+
