@@ -1,5 +1,6 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
+import { context, propagation } from "@opentelemetry/api";
 import type { StructuredLogger } from "./logger.js";
 import type { ServiceMetrics } from "./metrics.js";
 
@@ -136,7 +137,10 @@ export async function startServiceHttpServer(
     };
 
     try {
-      await handler({ req, res, url, readJsonBody, sendJson, sendProblem });
+      const extractedCtx = propagation.extract(context.active(), req.headers);
+      await context.with(extractedCtx, () =>
+        handler({ req, res, url, readJsonBody, sendJson, sendProblem }),
+      );
     } catch (error) {
       const message = error instanceof Error ? error.message : "Internal Server Error";
       options.logger.error("Unhandled route exception", { route: routeKey, error: message });
