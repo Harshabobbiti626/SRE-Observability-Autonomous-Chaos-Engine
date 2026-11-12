@@ -1,7 +1,15 @@
 import { context, propagation, trace, type Span, SpanStatusCode } from "@opentelemetry/api";
+import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
+import { W3CTraceContextPropagator } from "@opentelemetry/core";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-grpc";
 import { HttpInstrumentation } from "@opentelemetry/instrumentation-http";
 import { NodeSDK } from "@opentelemetry/sdk-node";
+import {
+  InMemorySpanExporter,
+  SimpleSpanProcessor,
+  TracerProvider,
+  type ReadableSpan,
+} from "@opentelemetry/sdk-trace";
 
 export interface TelemetryHandle {
   shutdown: () => Promise<void>;
@@ -46,6 +54,37 @@ export function initTelemetry(serviceName: string): TelemetryHandle {
 }
 
 /**
+ * Registers an in-memory OpenTelemetry TracerProvider with AsyncLocalStorage
+ * context propagation and W3C traceparent support for deterministic tests.
+ */
+export function initInMemoryTelemetry(): {
+  getFinishedSpans: () => ReadableSpan[];
+  reset: () => void;
+  shutdown: () => Promise<void>;
+} {
+  const exporter = new InMemorySpanExporter();
+  const contextManager = new AsyncLocalStorageContextManager().enable();
+  context.setGlobalContextManager(contextManager);
+  propagation.setGlobalPropagator(new W3CTraceContextPropagator());
+
+  const provider = new TracerProvider({
+    spanProcessors: [new SimpleSpanProcessor({ exporter })],
+  });
+  trace.setGlobalTracerProvider(provider);
+
+  return {
+    getFinishedSpans: () => exporter.getFinishedSpans(),
+    reset: () => exporter.reset(),
+    shutdown: async () => {
+      await provider.shutdown();
+      context.disable();
+      trace.disable();
+      propagation.disable();
+    },
+  };
+}
+
+/**
  * Injects W3C traceparent/tracestate headers into outbound fetch requests
  * so distributed traces correlate end-to-end across api-gateway -> order -> payment.
  */
@@ -79,4 +118,3 @@ export async function withSpan<T>(
     }
   });
 }
-
