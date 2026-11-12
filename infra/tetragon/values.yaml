@@ -1,0 +1,22 @@
+# Cilium Tetragon eBPF Runtime Security & Kernel Observability Helm Values
+# Chart: cilium/tetragon
+# Namespace: kube-system
+
+tetragon:
+  enableProcessCred: true
+  enableProcessNs: true
+  exportAllowList: |-
+    {"namespace":["chaos-demo","chaos-testing"]}
+  prometheus:
+    enabled: true
+    port: 2112
+    serviceMonitor:
+      enabled: true
+
+tetragonOperator:
+  prometheus:
+    enabled: true
+    port: 2113
+    serviceMonitor:
+      enabled: true
+
