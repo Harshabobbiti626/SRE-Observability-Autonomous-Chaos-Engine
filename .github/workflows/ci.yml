@@ -1,0 +1,74 @@
+name: SRE Platform CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-platform:
+    name: Typecheck, Tests, Manifests & Chaos Simulation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build TypeScript workspaces
+        run: npm run build
+
+      - name: Typecheck TypeScript workspaces & tests
+        run: npm run typecheck
+
+      - name: Unit tests & live HTTP circuit-breaker integration tests
+        run: npm test
+
+      - name: Validate Kubernetes, Cilium, OTel, Tempo, Loki, Sloth & Chaos Mesh manifests
+        run: npm run validate:manifests
+
+      - name: Run local 3-tier chaos resilience simulation
+        run: npm run sim:chaos
+
+  validate-containers:
+    name: Validate Multi-Stage Docker Builds
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: api-gateway
+            dockerfile: services/api-gateway/Dockerfile
+          - name: order-service
+            dockerfile: services/order-service/Dockerfile
+          - name: payment-service
+            dockerfile: services/payment-service/Dockerfile
+          - name: chaos-verifier
+            dockerfile: chaos/verifier/Dockerfile
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build ${{ matrix.name }} image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: false
+          tags: ghcr.io/sre-chaos-engine/${{ matrix.name }}:ci
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}

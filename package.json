@@ -11,7 +11,7 @@
   ],
   "scripts": {
     "build": "node ./node_modules/typescript/bin/tsc -b packages/sre-core services/api-gateway services/order-service services/payment-service chaos/verifier",
-    "typecheck": "node ./node_modules/typescript/bin/tsc --noEmit -p tsconfig.test.json",
+    "typecheck": "npm run build && node ./node_modules/typescript/bin/tsc --noEmit -p tsconfig.test.json",
     "test:unit": "node --experimental-strip-types --test tests/unit/*.test.ts",
     "test:integration": "node --experimental-strip-types --test tests/integration/*.test.ts",
     "test": "npm run build && npm run test:unit && npm run test:integration",

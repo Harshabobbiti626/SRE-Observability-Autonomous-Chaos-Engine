@@ -1,0 +1,26 @@
+name: Bug Report
+description: Report a defect in observability pipelines, Cilium policies, circuit breakers, or chaos guardrails
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: component
+    attributes:
+      label: Affected Component
+      placeholder: e.g., cilium, otel-collector, sloth, chaos-verifier, order-service
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Description & Observed Behavior
+      placeholder: Describe the issue, logs, or unexpected Hubble/Sloth/CircuitBreaker behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction Steps
+    validations:
+      required: true
+
