@@ -95,7 +95,7 @@ Endpoints once deployed:
 
 ## Repository Structure
 
-- `infra/` — Kind config (`disableDefaultCNI`), Cilium Helm values (`values-local.yaml`, `values-prod.yaml`), zero-trust `CiliumNetworkPolicy` rules, Kustomize base & overlays (`local-kind`, `prod-cloud`), and Terraform IaC (`infra/terraform/` for AWS EKS + Bottlerocket + KMS S3).
+- `infra/` — Kind config (`disableDefaultCNI`), Cilium Helm values (`values-local.yaml`, `values-prod.yaml`), zero-trust `CiliumNetworkPolicy` rules, Cilium Tetragon eBPF runtime security (`infra/tetragon/`), Argo Rollouts chaos-gated canaries (`infra/argo-rollouts/`), Kustomize base & overlays (`local-kind`, `prod-cloud`), and Terraform IaC (`infra/terraform/` for AWS EKS + Bottlerocket + KMS S3).
 - `observability/` — `kube-prometheus-stack` (Exemplars + Alertmanager), Tempo (`metricsGenerator`), Loki 3 (OTLP), OTel Collector (DaemonSet + Gateway), Sloth `PrometheusServiceLevel` CRDs, Grafana dashboards.
 - `packages/sre-core/` — Production Circuit Breaker state machine, OpenTelemetry NodeSDK + `traceparent` propagator, Prometheus Golden Signals registry, structured JSON logger, RFC 7807 HTTP server.
 - `services/` — `api-gateway`, `order-service`, `payment-service` with multi-stage non-root Dockerfiles.

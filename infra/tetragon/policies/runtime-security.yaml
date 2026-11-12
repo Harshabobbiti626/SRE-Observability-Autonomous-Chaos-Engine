@@ -1,0 +1,63 @@
+# Cilium Tetragon TracingPolicyNamespaced for chaos-demo
+# Audits unexpected shell/network utility executions and sensitive credential file reads
+# via Linux eBPF kprobes, emitting structured security events to OTel -> Loki & Prometheus.
+---
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicyNamespaced
+metadata:
+  name: chaos-demo-runtime-guard
+  namespace: chaos-demo
+spec:
+  kprobes:
+    - call: "security_bprm_check"
+      syscall: false
+      args:
+        - index: 0
+          type: "linux_binprm"
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: "Postfix"
+              values:
+                - "/bin/sh"
+                - "/bin/bash"
+                - "/usr/bin/curl"
+                - "/usr/bin/nc"
+          matchActions:
+            - action: Post
+    - call: "security_file_open"
+      syscall: false
+      args:
+        - index: 0
+          type: "file"
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: "Equal"
+              values:
+                - "/etc/shadow"
+                - "/etc/passwd"
+          matchActions:
+            - action: Post
+---
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicyNamespaced
+metadata:
+  name: chaos-demo-tcp-connect-audit
+  namespace: chaos-demo
+spec:
+  kprobes:
+    - call: "tcp_connect"
+      syscall: false
+      args:
+        - index: 0
+          type: "sock"
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: "NotEqual"
+              values:
+                - "0"
+          matchActions:
+            - action: Post
+

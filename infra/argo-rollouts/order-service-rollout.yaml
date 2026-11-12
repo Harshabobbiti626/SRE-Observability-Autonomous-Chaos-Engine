@@ -1,0 +1,72 @@
+# Argo Rollout for order-service: Progressive Canary gated by Sloth SLOs + Autonomous Chaos
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: order-service
+  namespace: chaos-demo
+  labels:
+    app.kubernetes.io/name: order-service
+    app.kubernetes.io/part-of: sre-chaos-engine
+spec:
+  replicas: 3
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: order-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: order-service
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: order-service
+          image: ghcr.io/sre-chaos-engine/order-service:latest
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: PORT
+              value: "8080"
+            - name: SERVICE_NAME
+              value: "order-service"
+            - name: PAYMENT_SERVICE_URL
+              value: "http://payment-service.chaos-demo.svc.cluster.local:8080"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: "http://otel-collector-gateway-opentelemetry-collector.observability.svc.cluster.local:4317"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+  strategy:
+    canary:
+      analysis:
+        templates:
+          - templateName: sre-slo-error-budget-gate
+        startingStep: 1
+        args:
+          - name: service-name
+            value: order-service
+      steps:
+        - setWeight: 10
+        - pause: { duration: 1m }
+        - setWeight: 25
+        - analysis:
+            templates:
+              - templateName: autonomous-chaos-canary-gate
+        - setWeight: 50
+        - pause: { duration: 2m }
+        - setWeight: 100
+

@@ -74,6 +74,15 @@ export function validateAllManifests(rootDir = ROOT) {
             if (obj.kind === "NetworkChaos" && (!obj.spec?.selector || !obj.spec?.action)) {
               errors.push(`${rel}#${idx}: NetworkChaos missing spec.selector or spec.action`);
             }
+            if ((obj.kind === "TracingPolicy" || obj.kind === "TracingPolicyNamespaced") && !Array.isArray(obj.spec?.kprobes)) {
+              errors.push(`${rel}#${idx}: Tetragon ${obj.kind} missing spec.kprobes`);
+            }
+            if (obj.kind === "AnalysisTemplate" && !Array.isArray(obj.spec?.metrics)) {
+              errors.push(`${rel}#${idx}: Argo AnalysisTemplate missing spec.metrics`);
+            }
+            if (obj.kind === "Rollout" && !obj.spec?.strategy?.canary) {
+              errors.push(`${rel}#${idx}: Argo Rollout missing spec.strategy.canary`);
+            }
           }
         }
         checked.push(rel);
